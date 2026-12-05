@@ -3,25 +3,17 @@
 **Jump your boat! Adds the ability to jump with boats and customize some boat behavior for a more dynamic water adventure.**  
 Take control of your voyage with new boat-jumping mechanics and personalizable settings!
 
----
+*Settings: stepHeight = 0.4, extraCollisionDetectionRange = 2.0*
+![Ice Boating preview](https://raw.githubusercontent.com/btwonion/better-boat-movement/refs/heads/master/media/bbm-ice-boating.webp)
 
-## ✨ Features
+## Features
 
 - **Obstacle-Aware Jumping**: Boats automatically jump reachable obstacles using their actual collision shapes instead of trying to boost over walls that are too tall.
 - **Optional Manual Jumping**: Enable the jump keybind to jump once per keypress; it defaults to <kbd>H</kbd> and can be reassigned.
 - **Adjustable Behavior**: Fine-tune how boat jumping works to best fit your play style.
 - **Multiplayer Friendly**: Fabric, NeoForge, Paper, Folia, and Purpur servers validate movement and synchronize their gameplay settings to connected modded players. Paper-family automatic jumping also works for vanilla clients.
 
----
-
-## 🎬 Demo - See the boat jump
-
-*Settings: stepHeight = 0.4, extraCollisionDetectionRange = 2.0*
-![Ice Boating preview](https://raw.githubusercontent.com/btwonion/better-boat-movement/refs/heads/master/media/bbm-ice-boating.webp)
-
----
-
-## ⚙️ Configuration
+## Configuration
 
 Fabric and NeoForge use `config/better-boat-movement.json`. Paper, Folia, and Purpur use `plugins/better-boat-movement/better-boat-movement.json`.
 
@@ -76,16 +68,10 @@ Changes made in the local or singleplayer configuration screen apply when saved.
 
 For the precise automatic-boost, collision, manual-jump, and multiplayer authority rules, see the [gameplay behavior reference](https://raw.githubusercontent.com/btwonion/better-boat-movement/refs/heads/master/docs/behavior.md).
 
----
-
 ### ℹ️ Note on Multiplayer Safety
 
 Prior to v1.1.1 it is possible to get flagged by anti-cheat on multiplayer servers.
 Please use v1.1.1 or higher to be on the safe side.
 
----
-
-## 💬 Support & Feedback
-
-- Open an [issue](https://github.com/btwonion/better-boat-movement/issues) for bugs or suggestions.
-- Join our [Discord](https://nyon.dev/discord) for help and community.
+## Support & Feedback
+If you need help with any of my mods, join my [Discord](https://nyon.dev/discord?utm_source=bbm) or create an issue on [GitHub](https://github.com/btwonion/better-boat-movement/issues).
