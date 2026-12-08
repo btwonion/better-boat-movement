@@ -68,7 +68,7 @@ modstitch {
 
         configureLoom {
             runConfigs.all {
-                ideConfigGenerated(false)
+                generateRunConfig.set(false)
             }
         }
     }

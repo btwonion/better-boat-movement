@@ -19,7 +19,7 @@ data class ConfigSnapshotPayload(val snapshot: GameplayConfigSnapshot) : CustomP
             override fun decode(buf: FriendlyByteBuf): ConfigSnapshotPayload {
                 val stepHeight = buf.readFloat()
                 val ejectTicks = buf.readFloat()
-                val states = readCollection(buf) { it.readEnum(Status::class.java) }.toSet()
+                val states = readCollection(buf) { Status.entries[it.readVarInt()] }.toSet()
                 val supporting = readCollection(buf, ::readIdentifier).toSet()
                 val colliding = readCollection(buf, ::readIdentifier).toSet()
                 return ConfigSnapshotPayload(
@@ -43,7 +43,7 @@ data class ConfigSnapshotPayload(val snapshot: GameplayConfigSnapshot) : CustomP
                 val config = payload.snapshot
                 buf.writeFloat(config.stepHeight)
                 buf.writeFloat(config.playerEjectTicks)
-                writeCollection(buf, config.boostStates) { target, status -> target.writeEnum(status) }
+                writeCollection(buf, config.boostStates) { target, status -> target.writeVarInt(status.ordinal) }
                 writeCollection(buf, config.allowedSupportingBlocks, ::writeIdentifier)
                 writeCollection(buf, config.allowedCollidingBlocks, ::writeIdentifier)
                 buf.writeBoolean(config.onlyForPlayers)
