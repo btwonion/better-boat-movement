@@ -1,13 +1,10 @@
-@file:Suppress("SpellCheckingInspection", "UnstableApiUsage", "RedundantNullableReturnType")
+@file:Suppress("SpellCheckingInspection", "UnstableApiUsage")
 
 import me.modmuss50.mpp.platforms.modrinth.ModrinthEnvironment
 import net.fabricmc.loom.api.LoomGradleExtensionAPI
 import net.neoforged.moddevgradle.dsl.ModDevExtension
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
-    `java-library`
     alias(libs.plugins.kotlin)
     alias(libs.plugins.kotlinx.serialization)
 
@@ -38,29 +35,24 @@ commonconf {
 if (isFabric) extensions.configure<LoomGradleExtensionAPI> {
     runConfigs.all { generateRunConfig.set(false) }
 } else extensions.configure<ModDevExtension> {
-    runs.register("mainClient") {
-        client()
-        sourceSet = sourceSets.main
-        gameDirectory = layout.projectDirectory.dir("run")
-        environment("WAYLAND_DISPLAY", "")
-        environment("XDG_SESSION_TYPE", "x11")
-    }
+    runs.register("client") { client() }
     mods.register("main") { sourceSet(sourceSets.main.get()) }
 }
 
+kotlin {
+    jvmToolchain(25)
+}
+
 java {
-    sourceCompatibility = JavaVersion.VERSION_25
-    targetCompatibility = JavaVersion.VERSION_25
     withSourcesJar()
 }
 
 base {
-    archivesName.set(rootProject.name)
+    archivesName = rootProject.name
 }
 
 stonecutter {
-    listOf("neoforge", "fabric").map { it to (loader == it) }
-        .forEach { (name, isCurrent) -> constants[name] = isCurrent }
+    constants.match(loader, "fabric", "neoforge")
 }
 
 repositories {
@@ -68,13 +60,11 @@ repositories {
     maven("https://maven.terraformersmc.com")
     maven("https://repo.nyon.dev/releases")
     maven("https://maven.isxander.dev/releases")
-    maven("https://maven.neoforged.net/releases/")
-    maven("https://api.modrinth.com/maven")
 }
 
 dependencies {
     fun propDependency(id: String, configuration: String = "implementation", artifact: (String) -> String) {
-        prop("vers.deps.$id") { configuration(artifact(it)) }
+        findProperty("vers.deps.$id")?.let { configuration(artifact(it.toString())) }
     }
 
     if (isFabric) {
@@ -82,7 +72,7 @@ dependencies {
         implementation("net.fabricmc:fabric-language-kotlin:$flk")
         propDependency("modMenu") { "com.terraformersmc:modmenu:$it" }
     } else {
-        propDependency("klf", "api") { "dev.nyon:KotlinLangForge:2.11.2-k${libs.versions.kotlin.get()}-$it+neoforge" }
+        propDependency("klf", "api") { "dev.nyon:KotlinLangForge:${libs.versions.klf.get()}-k${libs.versions.kotlin.get()}-$it+neoforge" }
     }
 
     propDependency("yacl") { "dev.isxander:yet-another-config-lib:$it" }
@@ -93,7 +83,6 @@ dependencies {
 
 tasks {
     processResources {
-        val manifest = if (isFabric) "fabric.mod.json" else "META-INF/neoforge.mods.toml"
         val properties = mapOf(
             "mod_id" to "mod.id",
             "mod_name" to "mod.name",
@@ -104,19 +93,15 @@ tasks {
             "fapi" to "vers.deps.fapi",
             "yacl" to "vers.deps.yacl",
             "modmenu" to "vers.deps.modMenu"
-        ).mapValues { (_, key) -> prop(key) { it }.orEmpty() } + mapOf(
+        ).mapValues { (_, key) -> findProperty(key)?.toString().orEmpty() } + mapOf(
             "mod_version" to project.version.toString(),
-            "mod_license" to "GNU General Public License v3.0",
-            "mod_author" to "btwonion",
             "fabric_loader" to fabricLoader,
             "flk" to flk
         )
 
         inputs.properties(properties)
-        from(rootProject.file("mod/src/main/templates")) {
-            include(manifest)
-            expand(properties)
-        }
+        exclude(if (isFabric) "META-INF/neoforge.mods.toml" else "fabric.mod.json")
+        filesMatching(listOf("fabric.mod.json", "META-INF/neoforge.mods.toml")) { expand(properties) }
     }
 
     register("releaseMod") {
@@ -125,14 +110,6 @@ tasks {
 
         dependsOn("publishMods")
         dependsOn("publish")
-    }
-
-    withType<KotlinCompile> {
-        compilerOptions {
-            jvmTarget = JvmTarget.JVM_25
-        }
-
-        dependsOn("stonecutterGenerate")
     }
 }
 
@@ -143,7 +120,7 @@ val changelogText = buildString {
 }
 
 val supportedMcVersions: List<String> =
-    property("vers.supportedMcVersions")!!.toString().split(',').map(String::trim).filter(String::isNotEmpty)
+    property("vers.supportedMcVersions").toString().split(',').map(String::trim).filter(String::isNotEmpty)
 
 publishMods {
     displayName = "v${project.version}"
@@ -172,7 +149,7 @@ publishMods {
     curseforge {
         projectId = "1244671"
         accessToken = providers.environmentVariable("CURSEFORGE_API_KEY")
-        minecraftVersions.addAll(supportedMcVersions.mapNotNull { if (it.contains('-')) null else it })
+        minecraftVersions.addAll(supportedMcVersions.filterNot { '-' in it })
         client = true
         server = true
 
@@ -207,18 +184,8 @@ publishing {
     }
     publications {
         create<MavenPublication>("maven") {
-            groupId = "dev.nyon"
             artifactId = property("mod.name").toString()
-            version = project.version.toString()
             from(components["java"])
         }
     }
-}
-
-fun <T> prop(property: String, required: Boolean = false, ifNull: () -> String? = { null }, block: (String) -> T?): T? {
-    return ((System.getenv(property) ?: findProperty(property)?.toString())
-        ?.takeUnless { it.isBlank() }
-        ?: ifNull())
-        .let { if (required && it == null) error("Property $property is required") else it }
-        ?.let(block)
 }
