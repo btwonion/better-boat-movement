@@ -43,6 +43,10 @@ jobs:
             loader: fabric
           - version: "26.3"
             loader: neoforge
+          - version: "26.4"
+            loader: fabric
+          - version: "26.4"
+            loader: neoforge
 
     steps:
       - uses: actions/checkout@v7

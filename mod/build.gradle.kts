@@ -4,6 +4,16 @@ import me.modmuss50.mpp.platforms.modrinth.ModrinthEnvironment
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
+buildscript {
+    repositories {
+        maven("https://maven.fabricmc.net/")
+    }
+    dependencies {
+        // Modstitch 0.8.5 bundles Loom 1.15.5, which cannot parse the LWJGL `3.4.3-mojang` version used by 26.4.
+        classpath("net.fabricmc:fabric-loom:${libs.versions.loom.get()}")
+    }
+}
+
 plugins {
     alias(libs.plugins.kotlin)
     alias(libs.plugins.kotlinx.serialization)
