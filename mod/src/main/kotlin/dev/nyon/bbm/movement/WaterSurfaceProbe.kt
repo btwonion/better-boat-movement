@@ -7,7 +7,6 @@ import net.minecraft.world.entity.vehicle.boat.AbstractBoat
 
 /** Finds the top of the connected water column intersecting a submerged boat's hull. */
 object WaterSurfaceProbe {
-    // FluidTags.WATER is deprecated since 26.4, but vanilla boats still use it for their water checks.
     @Suppress("DEPRECATION")
     fun findAbove(boat: AbstractBoat, fallback: Double): Double {
         val level = boat.level()
