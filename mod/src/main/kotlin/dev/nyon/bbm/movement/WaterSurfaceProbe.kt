@@ -7,6 +7,7 @@ import net.minecraft.world.entity.vehicle.boat.AbstractBoat
 
 /** Finds the top of the connected water column intersecting a submerged boat's hull. */
 object WaterSurfaceProbe {
+    @Suppress("DEPRECATION")
     fun findAbove(boat: AbstractBoat, fallback: Double): Double {
         val level = boat.level()
         val box = boat.boundingBox
