@@ -1,99 +1,57 @@
 @file:Suppress("SpellCheckingInspection", "UnstableApiUsage", "RedundantNullableReturnType")
 
 import me.modmuss50.mpp.platforms.modrinth.ModrinthEnvironment
+import net.fabricmc.loom.api.LoomGradleExtensionAPI
+import net.neoforged.moddevgradle.dsl.ModDevExtension
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
-buildscript {
-    repositories {
-        maven("https://maven.fabricmc.net/")
-    }
-    dependencies {
-        classpath("net.fabricmc:fabric-loom:${libs.versions.loom.get()}")
-    }
-}
-
 plugins {
+    `java-library`
     alias(libs.plugins.kotlin)
     alias(libs.plugins.kotlinx.serialization)
-    alias(libs.plugins.moddev) apply false
 
-    alias(libs.plugins.modstitch)
+    alias(libs.plugins.mtk.propapply)
+    alias(libs.plugins.mtk.commonconf)
 
     alias(libs.plugins.mod.publish)
 
     `maven-publish`
 }
 
-val isFabric = modstitch.isLoom
+val isFabric = property("modstitch.platform") == "fabric-loom"
 val loader = if (isFabric) "fabric" else "neoforge"
 
 val beta: Int = property("mod.beta").toString().toInt()
 val majorVersion: String = property("mod.major-version").toString()
 val mcVersion = property("vers.mcVersion").toString()
 version = "$majorVersion${if (beta != 0) "-beta$beta" else ""}-$mcVersion+$loader" // Pattern is '1.0.0-beta1-1.20.6-pre.2+fabric'
+group = property("mod.group").toString()
 
-val flk: String = "${libs.versions.fabric.language.kotlin.orNull}${libs.versions.kotlin.orNull}"
+val flk: String = "${libs.versions.fabric.language.kotlin.get()}${libs.versions.kotlin.get()}"
 val fabricLoader = libs.versions.fabric.loader.get()
-modstitch {
+commonconf {
     minecraftVersion = mcVersion
+    loaderVersion = if (isFabric) fabricLoader else property("vers.deps.fml").toString()
+}
 
-    metadata {
-        fun prop(property: String, block: (String) -> Unit) {
-            prop(property, ifNull = {""}) { block(it) }
-        }
-
-        prop("mod.id") { modId = it }
-        prop("mod.name") { modName = it }
-        prop("mod.description") { modDescription = it }
-        prop("mod.group") { modGroup = it }
-
-        modVersion = project.version.toString()
-        modLicense = "GNU General Public License v3.0"
-        modAuthor = "btwonion"
-
-        prop("mod.repo") { replacementProperties.put("repo", it) }
-        prop("mod.icon") { replacementProperties.put("icon", it) }
-        prop("vers.mcVersionRange") { replacementProperties.put("mc", it) }
-        replacementProperties.put("fabric_loader", fabricLoader)
-        replacementProperties.put("flk", flk)
-        prop("vers.deps.fapi") { replacementProperties.put("fapi", it) }
-        prop("vers.deps.yacl") { replacementProperties.put("yacl", it) }
-        prop("version.deps.modmenu") { replacementProperties.put("modmenu", it) }
+if (isFabric) extensions.configure<LoomGradleExtensionAPI> {
+    runConfigs.all { generateRunConfig.set(false) }
+} else extensions.configure<ModDevExtension> {
+    runs.register("mainClient") {
+        client()
+        sourceSet = sourceSets.main
+        gameDirectory = layout.projectDirectory.dir("run")
+        environment("WAYLAND_DISPLAY", "")
+        environment("XDG_SESSION_TYPE", "x11")
     }
+    mods.register("main") { sourceSet(sourceSets.main.get()) }
+}
 
-    loom {
-        fabricLoaderVersion = fabricLoader
-
-        configureLoom {
-            runConfigs.all {
-                generateRunConfig.set(false)
-            }
-        }
-    }
-
-    moddevgradle {
-        prop("vers.deps.fml") { neoForgeVersion = it }
-
-        configureNeoForge {
-            runs {
-                register("mainClient") {
-                    client()
-                    sourceSet = sourceSets.main.get()
-                    gameDirectory = layout.projectDirectory.dir("run")
-                    environment("WAYLAND_DISPLAY", "")
-                    environment("XDG_SESSION_TYPE", "x11")
-                }
-            }
-
-            mods {
-                register("main") {
-                    sourceSet(sourceSets.main.get())
-                }
-            }
-        }
-    }
-
+java {
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+    withSourcesJar()
 }
 
 base {
@@ -114,52 +72,53 @@ repositories {
     maven("https://api.modrinth.com/maven")
 }
 
-val fabricLanguageKotlin: String = "${libs.versions.fabric.language.kotlin.orNull}${libs.versions.kotlin.orNull}"
 dependencies {
-    fun modDependency(
-        artifact: String,
-        compileOnly: Boolean = false,
-        api: Boolean = false
-    ) {
-        val configuration = if (api) {
-            if (compileOnly) "modstitchModCompileOnly" else "modstitchModApi"
-        } else {
-            if (compileOnly) "modstitchModCompileOnlyApi" else "modstitchModImplementation"
-        }
-
-        configuration(artifact)
-    }
-
-    fun propModDependency(
-        id: String,
-        artifactGetter: (String) -> String,
-        compileOnly: Boolean = false,
-        api: Boolean = false
-    ) {
-        prop("vers.deps.$id") { modVersion ->
-            modDependency(
-                artifactGetter(modVersion),
-                compileOnly,
-                api
-            )
-        }
+    fun propDependency(id: String, configuration: String = "implementation", artifact: (String) -> String) {
+        prop("vers.deps.$id") { configuration(artifact(it)) }
     }
 
     if (isFabric) {
-        propModDependency("fapi", { "net.fabricmc.fabric-api:fabric-api:$it" }, api = true)
-        modDependency("net.fabricmc:fabric-language-kotlin:$fabricLanguageKotlin")
-        propModDependency("modMenu", { "com.terraformersmc:modmenu:$it" })
+        propDependency("fapi", "api") { "net.fabricmc.fabric-api:fabric-api:$it" }
+        implementation("net.fabricmc:fabric-language-kotlin:$flk")
+        propDependency("modMenu") { "com.terraformersmc:modmenu:$it" }
     } else {
-        propModDependency("klf", { "dev.nyon:KotlinLangForge:2.11.2-k${libs.versions.kotlin.orNull}-$it+neoforge" }, api = true)
+        propDependency("klf", "api") { "dev.nyon:KotlinLangForge:2.11.2-k${libs.versions.kotlin.get()}-$it+neoforge" }
     }
 
-    propModDependency("yacl", { "dev.isxander:yet-another-config-lib:$it" })
+    propDependency("yacl") { "dev.isxander:yet-another-config-lib:$it" }
 
-    modstitchApi(libs.konfig)
-    modstitchJiJ(libs.konfig)
+    api(libs.konfig)
+    ccJarInJar(libs.konfig)
 }
 
 tasks {
+    processResources {
+        val manifest = if (isFabric) "fabric.mod.json" else "META-INF/neoforge.mods.toml"
+        val properties = mapOf(
+            "mod_id" to "mod.id",
+            "mod_name" to "mod.name",
+            "mod_description" to "mod.description",
+            "repo" to "mod.repo",
+            "icon" to "mod.icon",
+            "mc" to "vers.mcVersionRange",
+            "fapi" to "vers.deps.fapi",
+            "yacl" to "vers.deps.yacl",
+            "modmenu" to "vers.deps.modMenu"
+        ).mapValues { (_, key) -> prop(key) { it }.orEmpty() } + mapOf(
+            "mod_version" to project.version.toString(),
+            "mod_license" to "GNU General Public License v3.0",
+            "mod_author" to "btwonion",
+            "fabric_loader" to fabricLoader,
+            "flk" to flk
+        )
+
+        inputs.properties(properties)
+        from(rootProject.file("mod/src/main/templates")) {
+            include(manifest)
+            expand(properties)
+        }
+    }
+
     register("releaseMod") {
         description = "Release mod to GitHub, Modrinth, CurseForge and Maven"
         group = "publishing"
@@ -170,7 +129,7 @@ tasks {
 
     withType<KotlinCompile> {
         compilerOptions {
-            jvmTarget = modstitch.javaVersion.map { JvmTarget.fromTarget(it.toString()) }
+            jvmTarget = JvmTarget.JVM_25
         }
 
         dependsOn("stonecutterGenerate")
@@ -188,7 +147,7 @@ val supportedMcVersions: List<String> =
 
 publishMods {
     displayName = "v${project.version}"
-    file = modstitch.finalJarTask.flatMap { it.archiveFile }
+    file = tasks.jar.flatMap { it.archiveFile }
     changelog = changelogText
     type = if (beta != 0) BETA else STABLE
     if (isFabric) modLoaders.addAll("fabric", "quilt") else modLoaders.add("neoforge")
@@ -254,10 +213,6 @@ publishing {
             from(components["java"])
         }
     }
-}
-
-java {
-    withSourcesJar()
 }
 
 fun <T> prop(property: String, required: Boolean = false, ifNull: () -> String? = { null }, block: (String) -> T?): T? {

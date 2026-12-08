@@ -11,6 +11,8 @@ plugins {
     base
     alias(libs.plugins.kotlin) apply false
     alias(libs.plugins.kotlinx.serialization) apply false
+    alias(libs.plugins.fabric.loom) apply false
+    alias(libs.plugins.moddev) apply false
 }
 
 buildscript {

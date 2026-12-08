@@ -27,7 +27,7 @@
         "minecraft": "${mc}"
     },
     "suggests": {
-        "modmenu": "${modmenu}"
+        "modmenu": ">=${modmenu}"
     },
     "entrypoints": {
         "main": [
