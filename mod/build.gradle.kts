@@ -166,9 +166,8 @@ publishMods {
     }
 
     github {
-        repository = property("mod.repo").toString()
         accessToken = providers.environmentVariable("GITHUB_TOKEN")
-        commitish = property("mod.main-branch").toString()
+        parent(rootProject.tasks.named("publishGithub"))
     }
 }
 

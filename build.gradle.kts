@@ -13,6 +13,7 @@ plugins {
     alias(libs.plugins.kotlinx.serialization) apply false
     alias(libs.plugins.fabric.loom) apply false
     alias(libs.plugins.moddev) apply false
+    alias(libs.plugins.mod.publish)
 }
 
 buildscript {
@@ -36,6 +37,7 @@ val modTargets = project(":mod").subprojects
 val releaseTargets = modTargets + project(":paper")
 val majorVersion = property("mod.major-version").toString()
 val betaVersion = property("mod.beta").toString().toInt()
+val featureVersion = "$majorVersion${if (betaVersion != 0) "-beta$betaVersion" else ""}"
 val slug = property("mod.slug").toString()
 val repo = property("mod.repo").toString()
 val avatar = property("mod.icon-url").toString()
@@ -62,8 +64,6 @@ tasks {
 
     register("postUpdate") {
         group = "publishing"
-
-        val featureVersion = "$majorVersion${if (betaVersion != 0) "-beta$betaVersion" else ""}"
 
         val url = providers.environmentVariable("DISCORD_WEBHOOK").orNull ?: return@register
         val roleId = providers.environmentVariable("DISCORD_ROLE_ID").orNull ?: return@register
@@ -124,5 +124,23 @@ tasks {
             HttpRequest.newBuilder(URI.create(url)).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(jsonString)).build(), HttpResponse.BodyHandlers.ofString()
         )
+    }
+}
+
+publishMods {
+    version = featureVersion
+    displayName = "v$featureVersion"
+    changelog = buildString {
+        append("# v$featureVersion\n")
+        if (betaVersion != 0) appendLine("### As this is still a beta version, this version can contain bugs. Feel free to report ANY misbehaviours and errors!")
+        append(rootProject.file("changelog.md").readText())
+    }
+    type = if (betaVersion != 0) BETA else STABLE
+
+    github {
+        repository = repo
+        accessToken = providers.environmentVariable("GITHUB_TOKEN")
+        commitish = property("mod.main-branch").toString()
+        allowEmptyFiles = true
     }
 }
