@@ -1,1 +1,2 @@
 - add support for 26.4
+- require Fabric Language Kotlin 1.13.11+kotlin.2.3.21 or newer on Fabric

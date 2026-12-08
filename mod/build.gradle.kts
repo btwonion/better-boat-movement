@@ -63,21 +63,22 @@ repositories {
 }
 
 dependencies {
-    fun propDependency(id: String, configuration: String = "implementation", artifact: (String) -> String) {
-        findProperty("vers.deps.$id")?.let { configuration(artifact(it.toString())) }
-    }
+    fun dep(id: String) = property("vers.deps.$id").toString()
 
     if (isFabric) {
-        propDependency("fapi", "api") { "net.fabricmc.fabric-api:fabric-api:$it" }
+        implementation("net.fabricmc.fabric-api:fabric-api:${dep("fapi")}")
         implementation("net.fabricmc:fabric-language-kotlin:$flk")
-        propDependency("modMenu") { "com.terraformersmc:modmenu:$it" }
+        "com.terraformersmc:modmenu:${dep("modMenu")}".let {
+            compileOnly(it)
+            "localRuntime"(it)
+        }
     } else {
-        propDependency("klf", "api") { "dev.nyon:KotlinLangForge:${libs.versions.klf.get()}-k${libs.versions.kotlin.get()}-$it+neoforge" }
+        implementation("dev.nyon:KotlinLangForge:${libs.versions.klf.get()}-k${libs.versions.kotlin.get()}-${dep("klf")}+neoforge")
     }
 
-    propDependency("yacl") { "dev.isxander:yet-another-config-lib:$it" }
+    implementation("dev.isxander:yet-another-config-lib:${dep("yacl")}")
 
-    api(libs.konfig)
+    implementation(libs.konfig)
     ccJarInJar(libs.konfig)
 }
 
